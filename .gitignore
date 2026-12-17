@@ -4,3 +4,4 @@ __pycache__/
 .venv/
 articles/
 .pytest_cache/
+*.pdf

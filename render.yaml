@@ -1,0 +1,16 @@
+services:
+  - type: cron
+    name: kb-sync-daily
+    runtime: docker
+    plan: starter
+    schedule: "0 2 * * *"
+    dockerfilePath: ./Dockerfile
+    envVars:
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: STORE_NAME
+        value: optibot-docs
+      - key: MAX_ARTICLES
+        value: "50"
+      - key: UPLOAD_WORKERS
+        value: "4"
