@@ -1,4 +1,5 @@
-"""Lấy bài viết từ Zendesk Help Center và chuyển sang Markdown sạch."""
+"""Fetch articles from the Zendesk Help Center API and convert them to clean Markdown."""
+import os
 import hashlib
 import re
 from dataclasses import dataclass
@@ -10,7 +11,8 @@ from markdownify import markdownify as md
 
 BASE = "https://support.optisigns.com"
 API = f"{BASE}/api/v2/help_center/en-us/articles.json?per_page=100"
-# Bài bắt buộc phải có (dùng cho câu hỏi test "How do I add a YouTube video?")
+# Articles that must always be included (needed for the sanity-check question
+# "How do I add a YouTube video?")
 PINNED_IDS = [360051014713]
 
 
@@ -25,24 +27,26 @@ class Article:
 
 
 def slugify(text: str) -> str:
-    """Đổi tiêu đề thành slug dùng làm tên file."""
+    """Turn a title into a lowercase, dash-separated slug used as the file name."""
     s = re.sub(r"[^a-z0-9]+", "-", text.lower()).strip("-")
     return s[:80] or "article"
 
 
 def html_to_markdown(html: str) -> str:
-    """Làm sạch HTML rồi chuyển sang Markdown (giữ heading, code, link)."""
+    """Strip non-content HTML, then convert to Markdown (keeps headings, code, links)."""
     soup = BeautifulSoup(html or "", "html.parser")
-    # Bỏ các thẻ không phải nội dung
+    # Remove tags that are not article content
     for tag in soup(["script", "style", "nav", "iframe", "noscript", "form", "button"]):
         tag.decompose()
-    # Chuyển link/ảnh tương đối thành URL đầy đủ để không bị hỏng
+    # Resolve relative links/images to full URLs 
     for a in soup.find_all("a", href=True):
-        if not a["href"].startswith("#"):  # giữ nguyên link neo nội bộ
+        if not a["href"].startswith("#"):  # keep in-page anchors untouched
             a["href"] = urljoin(BASE, a["href"])
     for img in soup.find_all("img", src=True):
         img["src"] = urljoin(BASE, img["src"])
     text = md(str(soup), heading_style="ATX", code_language="")
+    # Normalize non-breaking / zero-width characters 
+    text = text.replace("\u00a0", " ").replace("\u200b", "")
     return re.sub(r"\n{3,}", "\n\n", text).strip()
 
 
@@ -61,13 +65,14 @@ def to_article(raw: dict) -> Article:
 
 
 def fetch_raw(limit: int) -> list[dict]:
-    """Gọi API Zendesk, có phân trang, lấy tối đa `limit` bài (kèm bài ghim)."""
+    """Call the Zendesk API with pagination and return up to `limit` articles (plus pinned ones)."""
     out, url = [], API
     while url and len(out) < limit:
         r = requests.get(url, timeout=30)
         r.raise_for_status()
         data = r.json()
-        out += [a for a in data["articles"] if not a.get("draft")]
+        # Skip drafts and articles with an empty body to avoid empty .md files
+        out += [a for a in data["articles"] if not a.get("draft") and a.get("body")]
         url = data.get("next_page")
     out = out[:limit]
     have = {a["id"] for a in out}
@@ -84,8 +89,6 @@ def scrape(limit: int = 50) -> list[Article]:
 
 
 def save(articles: list[Article], folder: str = "articles") -> None:
-    import os
-
     os.makedirs(folder, exist_ok=True)
     for a in articles:
         with open(os.path.join(folder, f"{a.slug}.md"), "w", encoding="utf-8") as f:
@@ -95,4 +98,4 @@ def save(articles: list[Article], folder: str = "articles") -> None:
 if __name__ == "__main__":
     arts = scrape(50)
     save(arts)
-    print(f"Đã lưu {len(arts)} bài vào articles/")
+    print(f"Saved {len(arts)} articles to articles/")
