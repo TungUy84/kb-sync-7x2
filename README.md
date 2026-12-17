@@ -23,6 +23,9 @@ python main.py
 # Query the assistant ("How do I add a YouTube video?" by default)
 python ask.py
 
+# Launch local OptiBot web chat UI (http://localhost:8000)
+python app.py
+
 # Run unit tests
 pytest
 ```
