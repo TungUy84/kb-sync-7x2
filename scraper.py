@@ -7,10 +7,14 @@ from urllib.parse import urljoin
 
 import requests
 from bs4 import BeautifulSoup
+from dotenv import load_dotenv
 from markdownify import markdownify as md
+
+load_dotenv()
 
 BASE = "https://support.optisigns.com"
 API = f"{BASE}/api/v2/help_center/en-us/articles.json?per_page=100"
+MAX_ARTICLES = int(os.getenv("MAX_ARTICLES", "50"))
 # Articles that must always be included (needed for the sanity-check question
 # "How do I add a YouTube video?")
 PINNED_IDS = [360051014713]
@@ -84,7 +88,7 @@ def fetch_raw(limit: int) -> list[dict]:
     return out
 
 
-def scrape(limit: int = 50) -> list[Article]:
+def scrape(limit: int = MAX_ARTICLES) -> list[Article]:
     return [to_article(a) for a in fetch_raw(limit)]
 
 
@@ -96,6 +100,6 @@ def save(articles: list[Article], folder: str = "articles") -> None:
 
 
 if __name__ == "__main__":
-    arts = scrape(50)
+    arts = scrape()
     save(arts)
     print(f"Saved {len(arts)} articles to articles/")
